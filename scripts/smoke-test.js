@@ -202,6 +202,61 @@ async function main() {
   ok((await u.req(`/api/game/${gid}/comments`)).data.length === 1, 'GET /api/game/:id/comments (coolminigames API)');
   r = await u.req(`/api/reactions/game/${gid}`, { method: 'PUT', body: { value: 1 } });
   ok(r.data.likes === 1, 'reactions (like)');
+
+  console.log('\nForum: threads, votes, edit, delete');
+  const top = (await u.req(`/api/game/${gid}/comments`)).data[0];
+  ok(top.parent_id === null && top.can_edit && top.can_delete && top.reactions.score === 0, 'top-level comment has edit/delete rights and score 0');
+  ok(top.is_owner === true, 'uploader of the game is flagged as Uploader/owner');
+  const rep1 = (await u.req(`/api/game/${gid}/comments`, { method: 'POST', body: { body: 'first reply', parent_id: top.id } })).data;
+  ok(rep1.parent_id === top.id, 'reply is attached to its parent');
+  const evNew = await waitFor(() => events.find(e => e.type === 'comment:new' && e.data.comment.id === rep1.id));
+  ok(evNew && evNew.data.comment.parent_id === top.id && evNew.data.comment.can_delete === false, 'replies are broadcast live (SSE comment:new, viewer-neutral)');
+  // chain deeper than the nesting cap: depth is clamped
+  let cur = rep1; for (let i = 0; i < 8; i++) cur = (await u.req(`/api/game/${gid}/comments`, { method: 'POST', body: { body: 'deep ' + i, parent_id: cur.id } })).data;
+  const all = (await u.req(`/api/game/${gid}/comments`)).data; const byId = new Map(all.map(c => [c.id, c]));
+  const depth = c => { let d = 0; while (c.parent_id) { c = byId.get(c.parent_id); d++; } return d; };
+  ok(Math.max(...all.map(depth)) <= 5, 'reply nesting is capped at depth 5');
+  r = await u.req(`/api/game/${gid}/comments`, { method: 'POST', body: { body: 'x', parent_id: 999999 } });
+  ok(r.status === 400, 'replying to a comment from another thread is refused');
+  // voting
+  r = await stranger.req(`/api/reactions/comment/${top.id}`, { method: 'PUT', body: { value: 1 } });
+  ok(r.status === 200 && r.data.score === 1 && r.data.viewer_reaction === 1, 'upvote a comment: score +1');
+  r = await u.req(`/api/reactions/comment/${top.id}`, { method: 'PUT', body: { value: -1 } });
+  ok(r.data.score === 0 && r.data.likes === 1 && r.data.dislikes === 1, 'downvote from another user: score nets to 0');
+  r = await stranger.req(`/api/reactions/comment/${top.id}`, { method: 'PUT', body: { value: 1 } });
+  ok(r.data.score === -1 && r.data.viewer_reaction === null, 'clicking the same vote again removes it');
+  ok(!!(await waitFor(() => events.find(e => e.type === 'comment:score' && e.data.id === top.id && e.data.score === -1))), 'score changes are broadcast live (SSE comment:score)');
+  ok((await new Client().req(`/api/reactions/comment/${top.id}`, { method: 'PUT', body: { value: 1 } })).status === 401, 'guests cannot vote');
+  // edit
+  r = await stranger.req(`/api/comments/${top.id}`, { method: 'PUT', body: { body: 'hijack' } });
+  ok(r.status === 403, "cannot edit someone else's comment");
+  r = await u.req(`/api/comments/${top.id}`, { method: 'PUT', body: { body: 'Edited **text**' } });
+  ok(r.status === 200 && r.data.body.includes('<strong>text</strong>') && r.data.edited_at, 'edit own comment sets edited_at');
+  ok(!!(await waitFor(() => events.find(e => e.type === 'comment:updated' && e.data.comment.id === top.id))), 'edits are broadcast live (SSE comment:updated)');
+  // delete: soft when it has replies, hard (with ghost pruning) when it is a leaf
+  r = await stranger.req(`/api/comments/${top.id}`, { method: 'DELETE', body: {} });
+  ok(r.status === 403, "cannot delete someone else's comment");
+  r = await u.req(`/api/comments/${top.id}`, { method: 'DELETE', body: {} });
+  const afterSoft = (await u.req(`/api/game/${gid}/comments`)).data.find(c => c.id === top.id);
+  ok(r.data.soft === true && afterSoft.deleted === true && afterSoft.body === '' && afterSoft.author === null, 'deleting a comment with replies keeps the thread ("[deleted]")');
+  r = await u.req(`/api/game/${gid}/comments`, { method: 'POST', body: { body: 'reply to deleted', parent_id: top.id } });
+  ok(r.status === 400, 'cannot reply to a deleted comment');
+  r = await u.req(`/api/reactions/comment/${top.id}`, { method: 'PUT', body: { value: 1 } });
+  ok(r.status === 404, 'cannot vote on a deleted comment');
+  // remove the whole chain leaf-first: ghosts are pruned once nothing is left under them
+  for (const c of [...(await u.req(`/api/game/${gid}/comments`)).data].filter(c => c.id !== top.id).sort((a, b) => b.id - a.id)) await u.req(`/api/comments/${c.id}`, { method: 'DELETE', body: {} });
+  ok((await u.req(`/api/game/${gid}/comments`)).data.length === 0, 'deleting every reply prunes the "[deleted]" ancestors too');
+  // profile wall + karma
+  const myId = (await u.req('/api/me')).data.user.id;
+  const myName = (await u.req('/api/me')).data.user.username;
+  const wall = (await stranger.req(`/api/profile/${myId}/comments`, { method: 'POST', body: { body: 'Great profile!' } })).data;
+  r = await u.req(`/api/profile/${myId}/comments`, { method: 'POST', body: { body: 'thanks!', parent_id: wall.id } });
+  ok(r.status === 201 && r.data.is_owner === true, 'profile wall: owner can reply and is flagged Owner');
+  await u.req(`/api/reactions/comment/${wall.id}`, { method: 'PUT', body: { value: 1 } });
+  const prof = (await stranger.req('/api/users/stranger')).data;
+  ok(prof.comment_count === 1 && prof.karma === 1, 'profile shows comment count and karma from votes');
+  ok((await u.req(`/api/users/${myName}`)).data.comment_count === 1, 'profile comment_count counts the owner\'s own replies');
+  await stranger.req(`/api/comments/${wall.id}`, { method: 'DELETE', body: {} });
   r = await u.req('/api/games/single-page', { method: 'DELETE', body: {} });
   ok(r.status === 200 && !fs.existsSync(path.join(GAMES, 'single-page')), 'delete own game removes the folder');
 

@@ -188,7 +188,8 @@ function profilePayload(req, u) {
   return {
     ...G.publicUser(u, req.user), bio: u.bio, bio_html: richText(u.bio), last_online: u.last_online,
     game_count: games.length, total_plays: stats.plays, games: games.map(g => G.serializeGame(g, req.user)),
-    comment_count: db.prepare(`SELECT count(*) c FROM comments WHERE user_id = ?`).get(u.id).c,
+    comment_count: db.prepare(`SELECT count(*) c FROM comments WHERE user_id = ? AND deleted = 0`).get(u.id).c,
+    karma: db.prepare(`SELECT COALESCE(SUM(r.value),0) k FROM reactions r JOIN comments c ON r.target_type = 'comment' AND r.target_id = c.id WHERE c.user_id = ? AND c.deleted = 0`).get(u.id).k,
     reactions: G.reactionsFor('profile', u.id, req.user),
   };
 }
@@ -350,49 +351,122 @@ router.delete('/games/:slug', writeLimit, auth.requireUser, loadGame, canEdit, d
 router.delete('/admin/games/:slug', auth.requireUser, auth.requireAdmin, loadGame, deleteGame);
 
 /* ------------------------------------------------------------ comments + reactions */
-function serializeComment(c, viewer) {
+const MAX_DEPTH = 5;           // visual nesting cap; deeper replies attach to the capped ancestor
+const MAX_COMMENTS = 600;
+function commentTotals(id) {
+  const r = db.prepare(`SELECT COALESCE(SUM(value = 1),0) likes, COALESCE(SUM(value = -1),0) dislikes FROM reactions WHERE target_type = 'comment' AND target_id = ?`).get(id);
+  return { likes: r.likes, dislikes: r.dislikes, score: r.likes - r.dislikes };
+}
+function serializeComment(c, viewer, owner) {
   const author = db.prepare('SELECT * FROM users WHERE id = ?').get(c.user_id);
-  return { id: c.id, body: richText(c.body), body_raw: c.body, created_at: c.created_at, author: G.publicUser(author, viewer),
-    can_delete: !!viewer && (viewer.is_admin || viewer.id === c.user_id), reactions: G.reactionsFor('comment', c.id, viewer) };
+  const gone = !!c.deleted;
+  const isMine = !!viewer && viewer.id === c.user_id;
+  return {
+    id: c.id, parent_id: c.parent_id || null, target_type: c.target_type, target_id: c.target_id,
+    body: gone ? '' : richText(c.body), body_raw: gone ? '' : c.body,
+    created_at: c.created_at, edited_at: c.edited_at || null, deleted: gone,
+    author: gone ? null : G.publicUser(author, viewer),
+    is_owner: !gone && !!owner && owner === c.user_id,
+    can_edit: !gone && isMine, can_delete: !gone && !!viewer && (viewer.is_admin || isMine),
+    reactions: gone ? { likes: 0, dislikes: 0, score: 0, viewer_reaction: null } : { ...G.reactionsFor('comment', c.id, viewer), ...commentTotals(c.id) },
+  };
 }
 function targetExists(type, id) {
   if (type === 'game') return !!db.prepare('SELECT 1 FROM games WHERE id = ?').get(id);
   if (type === 'profile') return !!db.prepare('SELECT 1 FROM users WHERE id = ?').get(id);
   return false;
 }
+/** The page owner (game uploader or profile owner) gets an "Author" badge on their comments. */
+function targetOwner(type, id) {
+  if (type === 'profile') return id;
+  return db.prepare('SELECT uploader_id FROM games WHERE id = ?').get(id)?.uploader_id || null;
+}
+function depthOf(c) { let d = 0; let cur = c; while (cur && cur.parent_id && d < 50) { cur = db.prepare('SELECT parent_id FROM comments WHERE id = ?').get(cur.parent_id); d++; } return d; }
+/** Remove soft-deleted ancestors that no longer have any children. */
+function pruneGhosts(parentId) {
+  while (parentId) {
+    const p = db.prepare('SELECT * FROM comments WHERE id = ?').get(parentId);
+    if (!p || !p.deleted) return;
+    if (db.prepare('SELECT 1 FROM comments WHERE parent_id = ?').get(p.id)) return;
+    db.prepare('DELETE FROM comments WHERE id = ?').run(p.id);
+    events.broadcast('comment:deleted', { id: p.id, target_type: p.target_type, target_id: p.target_id });
+    parentId = p.parent_id;
+  }
+}
 const commentPaths = ['/game/:id/comments', '/profile/:id/comments'];
 const ctype = req => req.path.split('/')[1];
 router.get(commentPaths, (req, res) => {
-  const rows = db.prepare('SELECT * FROM comments WHERE target_type = ? AND target_id = ? ORDER BY created_at DESC LIMIT 200').all(ctype(req), Number(req.params.id));
-  res.json(rows.map(c => serializeComment(c, req.user)));
+  const type = ctype(req); const id = Number(req.params.id);
+  const owner = targetOwner(type, id);
+  const rows = db.prepare('SELECT * FROM comments WHERE target_type = ? AND target_id = ? ORDER BY created_at ASC, id ASC LIMIT ?').all(type, id, MAX_COMMENTS);
+  res.json(rows.map(c => serializeComment(c, req.user, owner)));
 });
 router.post(commentPaths, commentLimit, auth.requireUser, (req, res) => {
   const type = ctype(req); const id = Number(req.params.id);
   if (!targetExists(type, id)) return fail(res, 404, 'Nothing to comment on here.');
   const body = str(req.body.body, 2000);
   if (body.length < 1) return fail(res, 400, 'Write something first.');
-  const info = db.prepare('INSERT INTO comments (target_type, target_id, user_id, body) VALUES (?, ?, ?, ?)').run(type, id, req.user.id, body);
-  const c = serializeComment(db.prepare('SELECT * FROM comments WHERE id = ?').get(info.lastInsertRowid), req.user);
-  events.broadcast('comment:new', { target_type: type, target_id: id, comment: { ...c, can_delete: false, reactions: { likes: 0, dislikes: 0, viewer_reaction: null } } });
+  let parentId = null;
+  if (req.body.parent_id !== undefined && req.body.parent_id !== null && req.body.parent_id !== '') {
+    let parent = db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(req.body.parent_id));
+    if (!parent || parent.target_type !== type || parent.target_id !== id) return fail(res, 400, 'That comment is not part of this thread.');
+    if (parent.deleted) return fail(res, 400, 'You cannot reply to a deleted comment.');
+    while (depthOf(parent) >= MAX_DEPTH && parent.parent_id) parent = db.prepare('SELECT * FROM comments WHERE id = ?').get(parent.parent_id);
+    parentId = parent.id;
+  }
+  if (db.prepare('SELECT count(*) c FROM comments WHERE target_type = ? AND target_id = ?').get(type, id).c >= MAX_COMMENTS) return fail(res, 400, 'This thread is full.');
+  const info = db.prepare('INSERT INTO comments (target_type, target_id, user_id, body, parent_id) VALUES (?, ?, ?, ?, ?)').run(type, id, req.user.id, body, parentId);
+  const row = db.prepare('SELECT * FROM comments WHERE id = ?').get(info.lastInsertRowid);
+  const owner = targetOwner(type, id);
+  const c = serializeComment(row, req.user, owner);
+  events.broadcast('comment:new', { target_type: type, target_id: id, comment: serializeComment(row, null, owner) });
   res.status(201).json(c);
+});
+router.put('/comments/:id', writeLimit, auth.requireUser, (req, res) => {
+  const c = db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(req.params.id));
+  if (!c || c.deleted) return fail(res, 404, 'Comment not found.');
+  if (c.user_id !== req.user.id) return fail(res, 403, 'You can only edit your own comments.');
+  const body = str(req.body.body, 2000);
+  if (body.length < 1) return fail(res, 400, 'Write something first.');
+  db.prepare("UPDATE comments SET body = ?, edited_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(body, c.id);
+  const out = serializeComment(db.prepare('SELECT * FROM comments WHERE id = ?').get(c.id), req.user, targetOwner(c.target_type, c.target_id));
+  events.broadcast('comment:updated', { target_type: c.target_type, target_id: c.target_id, comment: { ...out, can_edit: false, can_delete: false, reactions: { ...out.reactions, viewer_reaction: null } } });
+  res.json(out);
 });
 router.delete('/comments/:id', writeLimit, auth.requireUser, (req, res) => {
   const c = db.prepare('SELECT * FROM comments WHERE id = ?').get(Number(req.params.id));
   if (!c) return fail(res, 404, 'Comment not found.');
   if (!req.user.is_admin && c.user_id !== req.user.id) return fail(res, 403, 'You can only delete your own comments.');
+  const hasReplies = !!db.prepare('SELECT 1 FROM comments WHERE parent_id = ?').get(c.id);
+  if (hasReplies) {
+    // Keep the thread intact: blank the comment, drop its votes, and show "[deleted]".
+    db.prepare("UPDATE comments SET deleted = 1, body = '' WHERE id = ?").run(c.id);
+    db.prepare("DELETE FROM reactions WHERE target_type = 'comment' AND target_id = ?").run(c.id);
+    events.broadcast('comment:updated', { target_type: c.target_type, target_id: c.target_id, comment: serializeComment(db.prepare('SELECT * FROM comments WHERE id = ?').get(c.id), null, null) });
+    return res.json({ ok: true, soft: true });
+  }
   db.prepare('DELETE FROM comments WHERE id = ?').run(c.id);
+  db.prepare("DELETE FROM reactions WHERE target_type = 'comment' AND target_id = ?").run(c.id);
   events.broadcast('comment:deleted', { id: c.id, target_type: c.target_type, target_id: c.target_id });
-  res.json({ ok: true });
+  pruneGhosts(c.parent_id);
+  res.json({ ok: true, soft: false });
 });
 router.put('/reactions/:type/:id', writeLimit, auth.requireUser, (req, res) => {
   if (!['game', 'comment', 'profile'].includes(req.params.type)) return fail(res, 404, 'Unknown reaction target.');
   const value = Number(req.body.value);
   if (![1, -1, 0].includes(value)) return fail(res, 400, 'Reaction must be 1, -1 or 0.');
   const { type } = req.params; const id = Number(req.params.id);
+  if (type === 'comment') { const c = db.prepare('SELECT deleted FROM comments WHERE id = ?').get(id); if (!c || c.deleted) return fail(res, 404, 'Comment not found.'); }
   const cur = db.prepare('SELECT value FROM reactions WHERE target_type = ? AND target_id = ? AND user_id = ?').get(type, id, req.user.id);
   if (value === 0 || (cur && cur.value === value)) db.prepare('DELETE FROM reactions WHERE target_type = ? AND target_id = ? AND user_id = ?').run(type, id, req.user.id);
   else db.prepare('INSERT INTO reactions (target_type, target_id, user_id, value) VALUES (?, ?, ?, ?) ON CONFLICT(target_type, target_id, user_id) DO UPDATE SET value = excluded.value').run(type, id, req.user.id, value);
-  res.json(G.reactionsFor(type, id, req.user));
+  const out = G.reactionsFor(type, id, req.user);
+  if (type === 'comment') {
+    const t = commentTotals(id);
+    events.broadcast('comment:score', { id, likes: t.likes, dislikes: t.dislikes, score: t.score });
+    return res.json({ ...out, score: t.score });
+  }
+  res.json({ ...out, score: out.likes - out.dislikes });
 });
 
 /* ------------------------------------------------------------ proxy helpers */

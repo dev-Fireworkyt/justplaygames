@@ -37,7 +37,7 @@ npm run import:coolminigames -- <path> --dry-run                            # re
 Games with files are copied into `storage/games/`. Games that only have a URL are indexed as web links. Games whose files are missing are listed as "waiting" in the report.
 
 ## Accounts and uploads
-Register, log in, change your password, edit your profile and avatar, upload games from the **Upload** page, and manage your games from **My Uploaded Games**. Comments and ratings are open to all users. Passwords are bcrypt-hashed. Sessions use HttpOnly, SameSite=Lax cookies and a CSRF token.
+Register, log in, change your password, edit your profile and avatar, upload games from the **Upload** page, and manage your games from **My Uploaded Games**. Every game page and every user profile has a forum-style discussion: threaded replies (nested up to 5 levels), ▲/▼ votes with a net score, sorting (Best / Newest / Oldest), edit and delete (a comment with replies becomes "[deleted]" so the thread stays intact), collapsible threads, an Uploader/Owner badge, and live updates over SSE. Votes feed a per-user karma score shown on profiles. Guests can read; logging in is required to post, reply and vote. Passwords are bcrypt-hashed. Sessions use HttpOnly, SameSite=Lax cookies and a CSRF token.
 
 Uploads accept a zip (Zip-Slip-safe, with file-count and size caps, nested `index.html` detection), a single HTML file, a `.swf`, a ROM, a `.jsdos`, an `.sb3`, or a web URL.
 
@@ -60,7 +60,7 @@ The game window has a toolbar (favourite, open in new tab, reload, theatre, full
 ## Pages
 - `/` home with featured games, trending, recently added, top rated, categories and formats.
 - `/browse`, `/search?q=`, `/category/:name`, `/format/:name`.
-- `/game/:slug` (server-rendered meta and JSON-LD for search engines), `/u/:username`.
+- `/game/:slug` (discussion thread, server-rendered meta and JSON-LD for search engines), `/u/:username`.
 - `/account`, `/upload`, `/edit/:slug`, `/web-loader`, `/admin`, `/design-system`.
 - `/sitemap.xml`, `/robots.txt`.
 

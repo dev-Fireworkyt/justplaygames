@@ -52,7 +52,8 @@ class ServerBackend {
   rate(slug, stars) { return this.req(`/games/${slug}/rating`, { method: 'PUT', body: { stars } }); }
   favorite(slug, on) { return this.req(`/games/${slug}/favorite`, { method: on ? 'PUT' : 'DELETE', body: {} }); }
   comments(type, id) { return this.req(`/${type}/${id}/comments`); }
-  postComment(type, id, body) { return this.req(`/${type}/${id}/comments`, { method: 'POST', body: { body } }); }
+  postComment(type, id, body, parentId = null) { return this.req(`/${type}/${id}/comments`, { method: 'POST', body: { body, parent_id: parentId } }); }
+  editComment(id, body) { return this.req(`/comments/${id}`, { method: 'PUT', body: { body } }); }
   deleteComment(id) { return this.req(`/comments/${id}`, { method: 'DELETE', body: {} }); }
   react(type, id, value) { return this.req(`/reactions/${type}/${id}`, { method: 'PUT', body: { value } }); }
   user(name) { return this.req('/users/' + encodeURIComponent(name)); }
@@ -78,7 +79,7 @@ class ServerBackend {
     let es, retry = 1000;
     const connect = () => {
       es = new EventSource('api/events');
-      ['hello', 'game:indexed', 'game:updated', 'game:removed', 'game:stats', 'comment:new', 'comment:deleted', 'index:status']
+      ['hello', 'game:indexed', 'game:updated', 'game:removed', 'game:stats', 'comment:new', 'comment:updated', 'comment:deleted', 'comment:score', 'index:status']
         .forEach(t => es.addEventListener(t, e => { retry = 1000; on(t, JSON.parse(e.data)); }));
       es.onerror = () => { on('disconnected', {}); es.close(); setTimeout(connect, retry = Math.min(retry * 2, 30000)); };
     };
@@ -246,35 +247,79 @@ class StaticBackend {
   }
   reactionsFor(type, id) {
     const r = this.db().reactions[`${type}:${id}`] || {}; const vals = Object.entries(r);
-    return { likes: vals.filter(([, v]) => v === 1).length, dislikes: vals.filter(([, v]) => v === -1).length, viewer_reaction: this.current ? r[this.current.id] ?? null : null };
+    const likes = vals.filter(([, v]) => v === 1).length; const dislikes = vals.filter(([, v]) => v === -1).length;
+    return { likes, dislikes, score: likes - dislikes, viewer_reaction: this.current ? r[this.current.id] ?? null : null };
   }
   async react(type, id, value) {
     const u = this.needUser(); const d = this.db(); const k = `${type}:${id}`; const r = d.reactions[k] || (d.reactions[k] = {});
-    if (value === 0 || r[u.id] === value) delete r[u.id]; else r[u.id] = value; this.save(); return this.reactionsFor(type, id);
+    if (value === 0 || r[u.id] === value) delete r[u.id]; else r[u.id] = value; this.save();
+    const out = this.reactionsFor(type, id);
+    if (type === 'comment') this.emit('comment:score', { id, likes: out.likes, dislikes: out.dislikes, score: out.score });
+    return out;
   }
+  serializeComment(c, ownerId) {
+    const d = this.db(); const author = d.users.find(u => u.id === c.user_id); const me = this.current;
+    const gone = !!c.deleted;
+    return {
+      id: c.id, parent_id: c.parent_id || null, target_type: c.target_type, target_id: c.target_id,
+      body: gone ? '' : richText(c.body), body_raw: gone ? '' : c.body, created_at: c.created_at, edited_at: c.edited_at || null, deleted: gone,
+      author: gone ? null : (this.pubUser(author) || { username: 'deleted', display_name: 'deleted', avatar_url: 'img/avatars/7.svg' }),
+      is_owner: !gone && ownerId != null && ownerId === c.user_id,
+      can_edit: !gone && me?.id === c.user_id, can_delete: !gone && me?.id === c.user_id,
+      reactions: gone ? { likes: 0, dislikes: 0, score: 0, viewer_reaction: null } : this.reactionsFor('comment', c.id),
+    };
+  }
+  async ownerOf(type, id) { if (type === 'profile') return id; const g = (await this.allGames()).find(x => String(x.id) === String(id)); return g?.uploader?.id ?? null; }
   async comments(type, id) {
-    const d = this.db();
-    return d.comments.filter(c => c.target_type === type && String(c.target_id) === String(id)).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(c => {
-      const author = d.users.find(u => u.id === c.user_id);
-      return { id: c.id, body: richText(c.body), body_raw: c.body, created_at: c.created_at, author: this.pubUser(author) || { username: 'deleted', avatar_url: 'img/avatars/7.svg' }, can_delete: this.current?.id === c.user_id, reactions: this.reactionsFor('comment', c.id) };
-    });
+    const d = this.db(); const owner = await this.ownerOf(type, id);
+    return d.comments.filter(c => c.target_type === type && String(c.target_id) === String(id)).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id).map(c => this.serializeComment(c, owner));
   }
-  async postComment(type, id, body) {
+  commentDepth(c) { const d = this.db(); let n = 0; let cur = c; while (cur?.parent_id && n < 50) { cur = d.comments.find(x => x.id === cur.parent_id); n++; } return n; }
+  async postComment(type, id, body, parentId = null) {
     const u = this.needUser(); const d = this.db();
     if (!String(body).trim()) throw new ApiError('Write something first.', 400);
-    const c = { id: d.nextId++, target_type: type, target_id: id, user_id: u.id, body: String(body).slice(0, 2000), created_at: nowIso() };
+    let parent = null;
+    if (parentId != null) {
+      parent = d.comments.find(c => c.id === parentId);
+      if (!parent || parent.target_type !== type || String(parent.target_id) !== String(id)) throw new ApiError('That comment is not part of this thread.', 400);
+      if (parent.deleted) throw new ApiError('You cannot reply to a deleted comment.', 400);
+      while (this.commentDepth(parent) >= 5 && parent.parent_id) parent = d.comments.find(c => c.id === parent.parent_id);
+    }
+    const c = { id: d.nextId++, target_type: type, target_id: id, user_id: u.id, body: String(body).trim().slice(0, 2000), parent_id: parent ? parent.id : null, created_at: nowIso(), deleted: false };
     d.comments.push(c); this.save();
-    const out = (await this.comments(type, id)).find(x => x.id === c.id);
+    const out = this.serializeComment(c, await this.ownerOf(type, id));
     this.emit('comment:new', { target_type: type, target_id: id, comment: out }); return out;
   }
-  async deleteComment(id) { const d = this.db(); d.comments = d.comments.filter(c => !(c.id === id && c.user_id === this.current?.id)); this.save(); return { ok: true }; }
+  async editComment(id, body) {
+    const u = this.needUser(); const d = this.db(); const c = d.comments.find(x => x.id === id && !x.deleted);
+    if (!c) throw new ApiError('Comment not found.', 404);
+    if (c.user_id !== u.id) throw new ApiError('You can only edit your own comments.', 403);
+    if (!String(body).trim()) throw new ApiError('Write something first.', 400);
+    c.body = String(body).trim().slice(0, 2000); c.edited_at = nowIso(); this.save();
+    return this.serializeComment(c, await this.ownerOf(c.target_type, c.target_id));
+  }
+  async deleteComment(id) {
+    const u = this.needUser(); const d = this.db(); const c = d.comments.find(x => x.id === id);
+    if (!c) throw new ApiError('Comment not found.', 404);
+    if (c.user_id !== u.id) throw new ApiError('You can only delete your own comments.', 403);
+    delete d.reactions[`comment:${id}`];
+    if (d.comments.some(x => x.parent_id === id)) { c.deleted = true; c.body = ''; this.save(); return { ok: true, soft: true }; }
+    d.comments = d.comments.filter(x => x.id !== id);
+    let pid = c.parent_id;
+    while (pid) { const p = d.comments.find(x => x.id === pid); if (!p || !p.deleted || d.comments.some(x => x.parent_id === p.id)) break; d.comments = d.comments.filter(x => x.id !== p.id); pid = p.parent_id; }
+    this.save(); return { ok: true, soft: false };
+  }
   async user(name) {
     const d = this.db(); const all = await this.allGames();
     const u = d.users.find(x => x.username.toLowerCase() === String(name).toLowerCase());
     const games = all.filter(g => g.uploader?.username?.toLowerCase() === String(name).toLowerCase());
     if (!u && !games.length) throw new ApiError('No player with that name.', 404);
     const pub = u ? this.pubUser(u) : { ...games[0].uploader, joined: games[games.length - 1].created_at, is_self: false };
-    return { ...pub, id: pub.id ?? `remote-${name}`, bio: u?.bio || '', bio_html: richText(u?.bio || ''), game_count: games.length, total_plays: games.reduce((a, g) => a + g.plays, 0), games, reactions: this.reactionsFor('profile', pub.id ?? name) };
+    return { ...pub, id: pub.id ?? `remote-${name}`, bio: u?.bio || '', bio_html: richText(u?.bio || ''), game_count: games.length, total_plays: games.reduce((a, g) => a + g.plays, 0), games, reactions: this.reactionsFor('profile', pub.id ?? name), ...this.karmaOf(pub.id) };
+  }
+  karmaOf(uid) {
+    const mine = this.db().comments.filter(c => c.user_id === uid && !c.deleted);
+    return { comment_count: mine.length, karma: mine.reduce((a, c) => a + this.reactionsFor('comment', c.id).score, 0) };
   }
   async myGames() { const u = this.needUser(); return (await this.allGames()).filter(g => g.local && g.uploader?.id === u.id); }
   async favorites() { const u = this.needUser(); const all = await this.allGames(); return (this.db().favorites[u.id] || []).map(s => all.find(g => g.slug === s)).filter(Boolean); }

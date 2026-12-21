@@ -128,6 +128,15 @@ if (ftsCount !== gameCount) {
     SELECT id, title, slug, description, category, tags, format, uploader_name FROM games;`);
 }
 
+// Forum-style comments: threaded replies, edits and soft deletes (added after v1).
+{
+  const cols = db.prepare('PRAGMA table_info(comments)').all().map(c => c.name);
+  if (!cols.includes('parent_id')) db.exec('ALTER TABLE comments ADD COLUMN parent_id INTEGER REFERENCES comments(id) ON DELETE SET NULL');
+  if (!cols.includes('edited_at')) db.exec('ALTER TABLE comments ADD COLUMN edited_at TEXT');
+  if (!cols.includes('deleted')) db.exec('ALTER TABLE comments ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0');
+  db.exec('CREATE INDEX IF NOT EXISTS comments_parent ON comments(parent_id)');
+}
+
 const now = () => new Date().toISOString();
 
 module.exports = { db, now };

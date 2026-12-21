@@ -1,6 +1,7 @@
 // JustPlayGames single-page app: router, views, live index feed.
 import { api, STATIC, ApiError } from './api.js';
 import { $, $$, h, esc, L, A, icon, pill, stars, tile, grid, fmtNum, timeAgo, callout, toast, dialog, confirmBox, setStatus, debounce, newPill, engineSuffix } from './ui.js';
+import { mountComments } from './comments.js';
 import { mountPlayer, loadSettings, saveSettings, routeUrl } from './player.js';
 
 const view = $('#view');
@@ -57,6 +58,7 @@ const ROUTES = [
 async function route() {
   if ($('#dialog')?.open) $('#dialog').close();
   state.player?.destroy(); state.player = null;
+  state.forum?.destroy(); state.forum = null;
   const path = currentPath();
   const hit = ROUTES.map(([re, fn, nav]) => [path.match(re), fn, nav]).find(([m]) => m);
   $$('#nav .aero-nav__item').forEach(li => li.classList.toggle('is-current', !!hit && li.dataset.nav === hit[2]));
@@ -210,13 +212,7 @@ function setupEvents() {
       refreshCats();
     } else if (type === 'game:stats') {
       if (data.plays != null) $$(`[data-plays="${CSS.escape(data.slug)}"]`).forEach(n => (n.textContent = `${fmtNum(data.plays)} plays`));
-    } else if (type === 'comment:new') {
-      const list = $('#comment-list');
-      if (list && list.dataset.type === data.target_type && String(list.dataset.id) === String(data.target_id) && !list.querySelector(`[data-comment="${data.comment.id}"]`)) {
-        list.querySelector('.jpg-empty')?.remove();
-        list.prepend(h(commentHtml(data.comment)));
-      }
-    } else if (type === 'comment:deleted') $(`[data-comment="${data.id}"]`)?.remove();
+    } else if (type.startsWith('comment:')) state.forum?.handle(type, data);
   });
   if (!STATIC) setInterval(async () => { try { const s = await api.stats(); state.counts = { online: s.online, total: s.total }; statusBar(s.indexer); $('#sb-viewers').textContent = `${s.viewers} viewer${s.viewers === 1 ? '' : 's'} online`; } catch {} }, 30000);
 }
@@ -400,7 +396,7 @@ async function gameView(slug) {
   });
   $('#feat')?.addEventListener('change', async e => { await api.setFeatured(g.slug, e.target.checked); toast({ kind: 'ok', text: e.target.checked ? 'Featured on home page' : 'Removed from featured' }); });
   wireReactions($('#game-react'));
-  await loadComments('game', g.id);
+  loadComments('game', g.id, 'Comments');
 }
 
 /* ---------- reactions + comments (carried over from coolminigames) ---------- */
@@ -414,44 +410,10 @@ function wireReactions(root) {
     catch (err) { if (err.status === 401) showAuth('login'); else toast({ kind: 'error', text: err.message }); }
   });
 }
-function commentsBlock(type, id) {
-  return `<section class="jpg-section" style="margin-top:16px"><div class="jpg-section__head"><span class="aero-icon aero-icon--doc"></span><h2>Comments</h2><span class="jpg-live">LIVE</span></div>
-    ${state.me?.user ? `<form id="comment-form" class="jpg-form"><textarea class="aero-input" name="body" required maxlength="2000" placeholder="Say something — **bold**, *italic* and [links](https://…) work."></textarea>
-      <div class="aero-row"><div class="jpg-fmt-tools"><button type="button" class="aero-btn" data-fmt="**,**"><b>B</b></button><button type="button" class="aero-btn" data-fmt="*,*"><i>I</i></button><button type="button" class="aero-btn" data-fmt="[,](https://)">Link</button></div>
-      <span class="jpg-spacer"></span><button class="aero-btn aero-btn--primary">Post Comment</button></div></form>` : `<p class="jpg-muted"><a href="#" id="comment-login">Log in</a> to join the conversation.</p>`}
-    <div id="comment-list" data-type="${type}" data-id="${esc(id)}"></div></section>`;
-}
-function commentHtml(c) {
-  return `<article class="jpg-comment" data-comment="${c.id}"><img class="jpg-comment__av" src="${esc(A(c.author.avatar_url))}" alt="">
-    <div><div class="jpg-comment__head"><a href="${L('/u/' + encodeURIComponent(c.author.username))}" data-link><b>${esc(c.author.display_name || c.author.username)}</b></a>${c.author.is_admin ? '<span class="aero-badge aero-badge--red">Admin</span>' : ''}<time datetime="${esc(c.created_at)}" title="${esc(new Date(c.created_at).toLocaleString())}">${timeAgo(c.created_at)}</time>
-      ${c.can_delete ? `<button class="aero-btn aero-btn--toolbar" data-del-comment="${c.id}" title="Delete comment">${icon('trash')}</button>` : ''}</div>
-    <div class="jpg-comment__body">${c.body}</div><div class="jpg-react">${reactButtons('comment', c.id, c.reactions)}</div></div></article>`;
-}
-async function loadComments(type, id) {
-  const list = $('#comment-list');
-  const comments = await api.comments(type, id);
-  list.innerHTML = comments.map(commentHtml).join('') || '<div class="jpg-empty">Be the first to comment.</div>';
-  wireReactions(list);
-  list.addEventListener('click', async e => {
-    const b = e.target.closest('[data-del-comment]'); if (!b) return;
-    if (!(await confirmBox('Delete comment', 'Delete this comment permanently?', 'Delete', true))) return;
-    await api.deleteComment(Number(b.dataset.delComment)); b.closest('.jpg-comment').remove();
-  });
-  $('#comment-login')?.addEventListener('click', e => { e.preventDefault(); showAuth('login'); });
-  const form = $('#comment-form');
-  if (form) {
-    form.addEventListener('click', e => {
-      const b = e.target.closest('[data-fmt]'); if (!b) return;
-      const [before, after] = b.dataset.fmt.split(','); const t = form.body;
-      const sel = t.value.slice(t.selectionStart, t.selectionEnd) || 'text';
-      t.setRangeText(before + sel + after, t.selectionStart, t.selectionEnd, 'select'); t.focus();
-    });
-    form.onsubmit = async e => {
-      e.preventDefault();
-      try { const c = await api.postComment(type, id, form.body.value); form.body.value = ''; list.querySelector('.jpg-empty')?.remove(); if (!list.querySelector(`[data-comment="${c.id}"]`)) list.prepend(h(commentHtml(c))); }
-      catch (err) { toast({ kind: 'error', title: 'Comment', text: err.message }); }
-    };
-  }
+function commentsBlock(type, id) { return `<div id="forum-host" data-type="${type}" data-id="${esc(id)}"></div>`; }
+function loadComments(type, id, heading) {
+  state.forum?.destroy();
+  state.forum = mountComments($('#forum-host'), { type, id, heading, me: () => state.me, onLogin: () => showAuth('login') });
 }
 
 /* =================================================================== web loader */
@@ -744,14 +706,14 @@ async function profileView(name) {
     <aside class="aero-columns__side"><section class="aero-module"><div class="aero-module__head">${esc(p.display_name || p.username)}</div><div class="aero-module__body" style="text-align:center">
       <img class="jpg-badgecard__av" src="${esc(A(p.avatar_url))}" alt="" style="width:128px;height:128px">
       <p style="margin:8px 0 4px"><b>${esc(p.username)}</b> ${p.is_admin ? '<span class="aero-badge aero-badge--red">Admin</span>' : '<span class="aero-badge">Player</span>'}</p>
-      <dl class="jpg-kv" style="text-align:left"><dt>Joined</dt><dd>${p.joined ? esc(new Date(p.joined).toLocaleDateString()) : '—'}</dd><dt>Uploads</dt><dd>${p.game_count}</dd><dt>Total plays</dt><dd>${fmtNum(p.total_plays)}</dd></dl>
+      <dl class="jpg-kv" style="text-align:left"><dt>Joined</dt><dd>${p.joined ? esc(new Date(p.joined).toLocaleDateString()) : '—'}</dd><dt>Uploads</dt><dd>${p.game_count}</dd><dt>Total plays</dt><dd>${fmtNum(p.total_plays)}</dd><dt>Comments</dt><dd>${fmtNum(p.comment_count)}</dd><dt>Karma</dt><dd class="jpg-karma ${p.karma > 0 ? 'is-pos' : p.karma < 0 ? 'is-neg' : ''}">${p.karma > 0 ? '+' : ''}${fmtNum(p.karma)}</dd></dl>
       <div class="jpg-react" style="margin-top:6px" id="prof-react">${reactButtons('profile', p.id, p.reactions)}</div>
       ${p.is_self ? `<p><a class="aero-btn" href="${L('/account')}" data-link>Edit Profile</a></p>` : ''}</div></section></aside>
     <div class="aero-content"><div class="jpg-section__head"><span class="aero-icon aero-icon--doc"></span><h2>About</h2></div><div class="aero-prose">${p.bio_html || '<span class="jpg-muted">This player has not written a bio yet.</span>'}</div>
       <div class="jpg-section__head" style="margin-top:12px"><span class="aero-icon aero-icon--folder"></span><h2>Uploaded Games</h2><span class="jpg-muted">${p.game_count}</span></div>${grid(p.games, 'No uploads yet.')}
       ${commentsBlock('profile', p.id)}</div></div>`;
   wireReactions($('#prof-react'));
-  await loadComments('profile', p.id);
+  loadComments('profile', p.id, 'Profile Wall');
 }
 
 /* =================================================================== admin */
