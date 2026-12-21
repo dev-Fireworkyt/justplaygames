@@ -1,0 +1,61 @@
+# JustPlayGames reverse proxy. Two origins: the portal (PORT 3000) and the game
+# content origin (GAME_PORT 3001), e.g. play.example.com. See DEPLOY_VPS.md.
+
+# Portal: https://games.example.com
+server {
+    listen 80;
+    server_name games.example.com;
+    # return 301 https://$host$request_uri;   # enable after certbot
+
+    client_max_body_size 512m;          # MAX_UPLOAD_MB in .env (uploads + zips)
+    client_body_timeout 300s;
+    proxy_read_timeout 300s;
+
+    # Live catalogue events: SSE must not be buffered.
+    location = /api/events {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 1h;
+        include /etc/nginx/snippets/jpg-proxy-headers.conf;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        include /etc/nginx/snippets/jpg-proxy-headers.conf;
+    }
+}
+
+# Game content origin: https://play.example.com (separate site => uploaded
+# HTML/JS cannot read portal cookies).
+server {
+    listen 80;
+    server_name play.example.com;
+    # return 301 https://$host$request_uri;
+
+    client_max_body_size 512m;
+
+    # Wasm, Unity/Godot data and precompressed assets need the right types.
+    types {
+        application/wasm wasm;
+        application/octet-stream data;
+        application/javascript js;
+    }
+    gzip_static on;                      # serves *.gz siblings when present
+    brotli_static on;                    # needs ngx_brotli; remove if not built in
+
+    location / {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        include /etc/nginx/snippets/jpg-proxy-headers.conf;
+        proxy_buffering on;
+        proxy_max_temp_file_size 0;      # stream large game files, do not spool to disk
+    }
+
+    # Precompressed Unity/Godot files: tell the browser the encoding.
+    location ~* \.br$ { add_header Content-Encoding br; add_header Cache-Control "public, max-age=2592000"; proxy_pass http://127.0.0.1:3001; include /etc/nginx/snippets/jpg-proxy-headers.conf; }
+    location ~* \.gz$ { add_header Content-Encoding gzip; add_header Cache-Control "public, max-age=2592000"; proxy_pass http://127.0.0.1:3001; include /etc/nginx/snippets/jpg-proxy-headers.conf; }
+}

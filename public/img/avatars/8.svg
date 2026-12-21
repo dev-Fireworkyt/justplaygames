@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".49" stop-color="#fff7b5"/><stop offset=".5" stop-color="#ffd23c"/><stop offset="1" stop-color="#fff7b5"/></linearGradient>
+<radialGradient id="o" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#ffd23c"/><stop offset="1" stop-color="#f0a313"/></radialGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<rect x="1" y="1" width="62" height="62" rx="7" fill="url(#bg)" stroke="#f0a313" stroke-width="1.5"/>
+<rect x="2.5" y="2.5" width="59" height="59" rx="6" fill="none" stroke="#fff" stroke-opacity=".8"/>
+<g stroke-width="1.5"><circle cx="32" cy="32" r="9" fill="url(#o)" stroke="#a8700a"/><g stroke="#f0a313" stroke-width="3" stroke-linecap="round"><path d="M32 12v6M32 46v6M12 32h6M46 32h6M18 18l4 4M42 42l4 4M46 18l-4 4M22 42l-4 4"/></g><ellipse cx="29" cy="28" rx="4" ry="2.4" fill="#fff" opacity=".8"/></g>
+<path d="M3 4h58v24C40 22 22 30 3 26z" fill="url(#gl)"/>
+</svg>

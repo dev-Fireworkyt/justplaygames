@@ -1,0 +1,10 @@
+{
+  "title": "Orb Snake",
+  "description": "The classic snake game with shiny Frutiger Aero orbs. Eat the red orbs to grow, and don't bite your own tail. The board wraps around the edges.",
+  "developer": "JustPlayGames",
+  "category": "Retro",
+  "tags": ["snake", "classic", "keyboard"],
+  "controls": "Arrow keys or WASD to steer. Swipe on touch screens. Space to restart.",
+  "featured": true,
+  "uploader": "admin"
+}

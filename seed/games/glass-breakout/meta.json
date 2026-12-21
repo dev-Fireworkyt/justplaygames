@@ -1,0 +1,10 @@
+{
+  "title": "Glass Breakout",
+  "description": "Smash rows of glossy gel bricks with a glass ball. Silver bricks take two hits. Clear the wall to reach the next level.",
+  "developer": "JustPlayGames",
+  "category": "Arcade",
+  "tags": ["breakout", "paddle", "classic"],
+  "controls": "Mouse or Arrow keys / A-D to move. Click or Space to launch.",
+  "featured": true,
+  "uploader": "admin"
+}

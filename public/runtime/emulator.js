@@ -1,0 +1,21 @@
+(function () {
+  var J = window.JPG, qs = J.qs, S = J.settings;
+  if (!J.src) return;
+  var cdn = qs.get('cdn') || 'https://cdn.emulatorjs.org/stable/data/';
+  if (!/\/$/.test(cdn)) cdn += '/';
+  window.EJS_player = '#game';
+  window.EJS_core = qs.get('core') || 'nes';
+  window.EJS_gameUrl = J.src;
+  window.EJS_gameName = qs.get('name') || 'game';
+  window.EJS_pathtodata = cdn;
+  window.EJS_startOnLoaded = true;
+  window.EJS_color = '#2873bf';
+  window.EJS_backgroundColor = '#000';
+  window.EJS_volume = S.muted ? 0 : 0.8;
+  window.EJS_defaultOptions = {};
+  var shader = qs.get('shader');
+  if (shader && shader !== 'none') window.EJS_defaultOptions.shader = shader;
+  if (S.gpu === 'software') window.EJS_defaultOptions['webgl2Enabled'] = 'disabled';
+  window.EJS_onGameStart = function () { try { parent.postMessage({ type: 'jpg:emulator', event: 'started' }, '*'); } catch (e) {} };
+  J.script(cdn + 'loader.js').catch(function () { J.error('EmulatorJS could not be loaded from ' + cdn); });
+})();

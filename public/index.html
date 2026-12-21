@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-theme="sky">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <base href="/">
+  <title>JustPlayGames</title>
+  <!--META-->
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/aero-system.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/theme-boot.js"></script>
+  <!--BOOT-->
+</head>
+<body class="aero-root">
+<div class="aero-wallpaper jpg-wall">
+  <div class="jpg-orbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b></b><b></b></div>
+  <div class="aero-page">
+    <div class="aero-glass aero-page__frame">
+      <header class="aero-glass aero-glass--flat aero-masthead jpg-masthead">
+        <a class="aero-masthead__logo jpg-logo" href="./" data-link>
+          <img class="jpg-logo__orb" src="img/logo-orb.svg" alt="">
+          <span>JustPlayGames<small class="aero-masthead__tag">Flash · HTML5 · Retro · DOS · Scratch · Web — free in your browser</small></span>
+        </a>
+        <div class="jpg-masthead__tools">
+          <form class="jpg-search" role="search" id="search-form" autocomplete="off">
+            <div class="aero-search">
+              <input type="search" id="search" name="q" placeholder="Search the live index…" aria-label="Search games" aria-autocomplete="list" aria-controls="suggest">
+              <button type="submit" aria-label="Search"><span class="aero-icon aero-icon--search"></span></button>
+            </div>
+            <div class="jpg-suggest" id="suggest" role="listbox" hidden></div>
+          </form>
+          <div class="jpg-theme">
+            <label for="theme" class="jpg-glass-text aero-halo">Theme</label>
+            <select class="aero-select" id="theme" aria-label="Aero theme">
+              <option value="sky">Windows 7 Sky Glass</option>
+              <option value="obsidian">Vista Obsidian Aurora</option>
+              <option value="lime">Aero Frutiger Lime</option>
+            </select>
+          </div>
+        </div>
+      </header>
+
+      <nav aria-label="Main">
+        <ul class="aero-nav jpg-nav" id="nav">
+          <li class="aero-nav__item" data-nav="home"><a class="aero-nav__link" href="./" data-link><span class="aero-icon aero-icon--home"></span>Home</a></li>
+          <li class="aero-nav__item" data-nav="browse"><a class="aero-nav__link" href="browse" data-link><span class="aero-icon aero-icon--folder"></span>All Games</a></li>
+          <li class="aero-nav__item has-menu" data-nav="category"><a class="aero-nav__link" href="browse" data-link>Categories<span class="aero-nav__caret"></span></a>
+            <ul class="aero-menu" id="nav-categories"></ul></li>
+          <li class="aero-nav__item has-menu" data-nav="format"><a class="aero-nav__link" href="browse" data-link>Formats<span class="aero-nav__caret"></span></a>
+            <ul class="aero-menu" id="nav-formats"></ul></li>
+          <li class="aero-nav__item" data-nav="web-loader"><a class="aero-nav__link" href="web-loader" data-link><span class="aero-icon aero-icon--globe"></span>Web Loader</a></li>
+          <li class="aero-nav__item" data-nav="upload"><a class="aero-nav__link" href="upload" data-link><span class="aero-icon aero-icon--disk"></span>Upload</a></li>
+          <li class="aero-nav__item aero-nav__item--right has-menu" id="nav-account"></li>
+        </ul>
+      </nav>
+
+      <ol class="aero-crumbs aero-page__crumbs" id="crumbs" aria-label="Breadcrumb"></ol>
+
+      <main id="view" tabindex="-1">
+        <!--SSR-->
+        <div class="aero-content jpg-loading">
+          <div class="aero-progress-label"><span>Loading JustPlayGames…</span></div>
+          <div class="aero-progress aero-progress--indeterminate"><div class="aero-progress__bar"></div></div>
+          <noscript><p>JustPlayGames needs JavaScript to play games.</p></noscript>
+        </div>
+      </main>
+
+      <div class="aero-statusbar" role="status" aria-live="polite">
+        <div class="aero-statusbar__cell" id="sb-indexer"><span class="jpg-dot jpg-dot--busy"></span> Live Indexer: connecting…</div>
+        <div class="aero-statusbar__cell" id="sb-counts">0 online / 0 total games</div>
+        <div class="aero-statusbar__cell aero-statusbar__cell--grow" id="sb-msg">Ready</div>
+        <div class="aero-statusbar__cell" id="sb-viewers"></div>
+        <div class="aero-statusbar__cell" id="sb-mode"></div>
+      </div>
+    </div>
+    <footer class="aero-footer">
+      JustPlayGames · <a href="design-system" id="ds-link">Aero Design System</a> · <a href="sitemap.xml" id="sitemap-link">Sitemap</a> ·
+      Flash via <a href="https://ruffle.rs/" rel="noopener">Ruffle</a>, retro via <a href="https://emulatorjs.org/" rel="noopener">EmulatorJS</a>, DOS via <a href="https://js-dos.com/" rel="noopener">js-dos</a>, Scratch via <a href="https://turbowarp.org/" rel="noopener">TurboWarp</a>
+    </footer>
+  </div>
+</div>
+<div class="jpg-tray" id="tray" aria-live="polite"></div>
+<dialog class="jpg-dialog" id="dialog"></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

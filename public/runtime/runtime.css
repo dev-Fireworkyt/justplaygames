@@ -1,0 +1,11 @@
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font:12px 'Segoe UI',Tahoma,Verdana,sans-serif;color:#fff}
+#stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#stage>ruffle-player,#stage>ruffle-embed{width:100%;height:100%}
+.msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:420px;padding:10px 14px;border:1px solid #6d1010;border-radius:4px;
+ color:#1e1e1e;background:linear-gradient(#fff6f6,#f6d4d4);box-shadow:inset 0 0 0 1px #fff,0 4px 12px rgba(0,0,0,.5)}
+.msg b{color:#a31d1d}
+.loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:220px;text-align:center;text-shadow:0 0 6px #000}
+.bar{margin-top:6px;height:14px;border:1px solid #2e5c14;border-radius:3px;background:linear-gradient(#e6e6e6,#fff);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
+.bar i{display:block;height:100%;width:40%;background:linear-gradient(#b5f08e 0%,#68c938 49%,#3fa424 50%,#5cbf35 100%);animation:sweep 1.4s linear infinite}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+@media (prefers-reduced-motion:reduce){.bar i{animation:none;width:100%}}

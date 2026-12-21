@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" data-theme="sky">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aero Design System - JustPlayGames</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/aero-system.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/design-system.css">
+<script src="js/theme-boot.js"></script>
+</head>
+<body class="aero-root">
+<div class="aero-wallpaper jpg-wall">
+<div class="jpg-orbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b></b><b></b></div>
+<div class="aero-page"><div class="aero-glass aero-page__frame">
+  <header class="aero-glass aero-glass--flat aero-masthead jpg-masthead">
+    <a class="aero-masthead__logo jpg-logo" href="./"><img class="jpg-logo__orb" src="img/logo-orb.svg" alt=""><span>JustPlayGames Aero<small class="aero-masthead__tag">Live design system &amp; styleguide · Windows Vista / 7, 2007</small></span></a>
+    <div class="jpg-masthead__tools"><div class="jpg-theme"><label for="theme" class="jpg-glass-text aero-halo">Theme</label>
+      <select class="aero-select" id="theme"><option value="sky">Windows 7 Sky Glass</option><option value="obsidian">Vista Obsidian Aurora</option><option value="lime">Aero Frutiger Lime</option></select></div></div>
+  </header>
+  <nav><ul class="aero-nav">
+    <li class="aero-nav__item"><a class="aero-nav__link" href="./"><span class="aero-icon aero-icon--home"></span>Back to Portal</a></li>
+    <li class="aero-nav__item is-current"><a class="aero-nav__link" href="#foundations">Foundations</a></li>
+    <li class="aero-nav__item"><a class="aero-nav__link" href="#controls">Controls</a></li>
+    <li class="aero-nav__item"><a class="aero-nav__link" href="#portal">Portal Parts</a></li>
+    <li class="aero-nav__item"><a class="aero-nav__link" href="#player">Player</a></li>
+    <li class="aero-nav__item has-menu"><a class="aero-nav__link" href="#feedback">Feedback<span class="aero-nav__caret"></span></a>
+      <ul class="aero-menu"><li><a href="#feedback">Progress &amp; callouts</a></li><li><a href="#feedback">Tray toasts</a></li><li><hr></li><li><a href="#rules">Rules</a></li></ul></li>
+  </ul></nav>
+  <ol class="aero-crumbs aero-page__crumbs"><li class="aero-crumb"><a class="aero-crumb__link" href="./"><span class="aero-icon aero-icon--home"></span>Home</a></li><li class="aero-crumb"><a class="aero-crumb__link" aria-current="page">Design System</a></li></ol>
+
+  <div class="aero-columns aero-columns--two">
+    <aside class="aero-columns__side">
+      <section class="aero-module"><div class="aero-module__head">Contents</div><div class="aero-module__body"><ul class="aero-module__list">
+        <li><a href="#foundations"><span class="aero-icon aero-icon--folder"></span>Foundations</a></li><li><a href="#controls"><span class="aero-icon aero-icon--folder"></span>Gel controls</a></li>
+        <li><a href="#forms"><span class="aero-icon aero-icon--folder"></span>Forms</a></li><li><a href="#portal"><span class="aero-icon aero-icon--folder"></span>Portal parts</a></li>
+        <li><a href="#player"><span class="aero-icon aero-icon--folder"></span>Game player</a></li><li><a href="#feedback"><span class="aero-icon aero-icon--folder"></span>Feedback</a></li>
+        <li><a href="#rules"><span class="aero-icon aero-icon--doc"></span>Rules</a></li></ul></div></section>
+      <section class="aero-module aero-module--silver"><div class="aero-module__head">Files</div><div class="aero-module__body">
+        <code class="aero-code">css/aero-system.css</code> tokens + components<br><code class="aero-code">css/app.css</code> portal layer + themes<br><code class="aero-code">DESIGN_SYSTEM.md</code> rules</div></section>
+    </aside>
+    <main class="aero-stack" style="gap:12px">
+
+    <section id="foundations" class="aero-content">
+      <h2 class="aero-h2">Foundations</h2>
+      <p>Every surface is glass over the Frutiger Aero wallpaper: dark outer edge <code class="aero-code">1px rgba(0,0,0,.52)</code>, bright inner rim <code class="aero-code">inset 0 0 0 1px rgba(255,255,255,.78)</code>, a 125° sheen and a deep soft shadow.</p>
+      <div class="ds-row">
+        <div class="aero-glass ds-swatch-glass"><span class="aero-halo">aero-glass</span></div>
+        <div class="aero-glass aero-glass--strong ds-swatch-glass"><span class="aero-halo">--strong</span></div>
+        <div class="aero-glass aero-glass--flat ds-swatch-glass"><span class="aero-halo">--flat</span></div>
+      </div>
+      <h3 class="aero-h3">50/50 split gels</h3>
+      <div class="ds-row"><div class="ds-gel" style="background:var(--grad-bounce),var(--gel-silver)"><span>silver</span></div><div class="ds-gel" style="background:var(--grad-bounce),var(--gel-blue)"><span>blue</span></div><div class="ds-gel" style="background:var(--grad-bounce),var(--gel-green)"><span>green</span></div><div class="ds-gel" style="background:var(--grad-bounce),var(--gel-red)"><span>red</span></div><div class="ds-gel" style="background:var(--grad-bounce),var(--gel-module-blue)"><span>module-blue</span></div><div class="ds-gel" style="background:var(--grad-bounce),var(--gel-module-silver)"><span>module-silver</span></div><div class="ds-gel" style="background:var(--grad-bounce),var(--gel-glass-btn)"><span>glass-btn</span></div></div>
+      <h3 class="aero-h3">Glossy icons &amp; orbs</h3>
+      <div class="ds-row" id="ds-icons"></div>
+      <div class="ds-row"><span class="aero-orb aero-orb--info" role="img" aria-label="Information"><span>i</span></span><span class="aero-orb aero-orb--ok" role="img" aria-label="OK"><span>✓</span></span><span class="aero-orb aero-orb--warn" role="img" aria-label="Warning"><span>!</span></span><span class="aero-orb aero-orb--error" role="img" aria-label="Error"><span>×</span></span>
+        <button class="aero-orb aero-orb--nav" aria-label="Previous"><span>‹</span></button><button class="aero-orb aero-orb--nav" aria-label="Next"><span>›</span></button><button class="jpg-play-orb" aria-label="Play"></button></div>
+      <h3 class="aero-h3">Type scale — Segoe UI, Tahoma, Verdana</h3>
+      <p class="aero-h1" style="margin:0">Header 22px</p><p class="aero-h2">Section 18px</p><p style="font-size:14px;margin:0">Lead 14px · </p><p style="margin:0">Body 13px · <span style="font-size:12px">UI 12px</span> · <span class="aero-caption">Caption 11px</span></p>
+    </section>
+
+    <section id="controls" class="aero-content">
+      <h2 class="aero-h2">Gel controls</h2>
+      <p>Hover shows the ice-blue glow, press recesses and drops the label 1px, disabled is flat grey.</p>
+      <div class="ds-row"><button class="aero-btn">Classic Silver</button><button class="aero-btn aero-btn--primary">Aero Primary</button><button class="aero-btn aero-btn--green">Vista Green</button><button class="aero-btn aero-btn--default">Default</button><button class="aero-btn" disabled>Disabled</button></div>
+      <div class="ds-row"><button class="aero-btn is-hover">Hover</button><button class="aero-btn is-active">Pressed</button><button class="aero-btn aero-btn--primary is-hover">Hover</button><button class="aero-btn aero-btn--green is-active">Pressed</button></div>
+      <div class="ds-row" id="ds-toolbar"></div>
+      <h3 class="aero-h3">Segmented (player drawer)</h3>
+      <div class="jpg-seg" role="group" id="ds-seg"><button class="aero-btn" aria-pressed="true">Uncapped</button><button class="aero-btn" aria-pressed="false">60</button><button class="aero-btn" aria-pressed="false">45</button><button class="aero-btn" aria-pressed="false">30</button><button class="aero-btn" aria-pressed="false">15</button></div>
+      <h3 class="aero-h3">Filter chips</h3>
+      <div class="ds-row" id="ds-chips"><button class="aero-btn jpg-chip" aria-pressed="true">All</button><button class="aero-btn jpg-chip" aria-pressed="false">Flash</button><button class="aero-btn jpg-chip" aria-pressed="false">HTML5</button><button class="aero-btn jpg-chip" aria-pressed="false">Retro ROM</button></div>
+      <h3 class="aero-h3">Folder tabs</h3>
+      <div class="aero-tabs"><div class="aero-tablist" role="tablist" id="ds-tabs"><button class="aero-tab" role="tab" aria-selected="true" aria-controls="t1">Profile</button><button class="aero-tab" role="tab" aria-selected="false" aria-controls="t2">Change Password</button><button class="aero-tab" role="tab" aria-selected="false" aria-controls="t3">My Uploaded Games</button></div>
+        <div class="aero-tabpanel" id="t1" role="tabpanel">Profile panel.</div><div class="aero-tabpanel" id="t2" role="tabpanel" hidden>Password panel.</div><div class="aero-tabpanel" id="t3" role="tabpanel" hidden>Games panel.</div></div>
+    </section>
+
+    <section id="forms" class="aero-content">
+      <h2 class="aero-h2">Forms</h2>
+      <div class="jpg-form" style="max-width:520px">
+        <div class="aero-search" style="width:290px"><input type="search" placeholder="Search the live index…" aria-label="Search"><button aria-label="Search"><span class="aero-icon aero-icon--search"></span></button></div>
+        <div class="jpg-form__row"><div class="aero-field"><label class="aero-label" for="d1">Title</label><input class="aero-input" id="d1" value="Glass Breakout"></div>
+          <div class="aero-field"><label class="aero-label" for="d2">Category</label><select class="aero-select" id="d2"><option>Arcade</option><option>Puzzle</option></select></div></div>
+        <div class="aero-field"><label class="aero-label" for="d3">Invalid field</label><input class="aero-input is-invalid" id="d3" value="javascript:alert(1)"><p class="aero-help">Only http and https links are allowed.</p></div>
+        <div class="ds-row"><label class="aero-check"><input type="checkbox" checked><span class="aero-check__box"></span>FPS counter</label><label class="aero-radio"><input type="radio" name="g" checked><span class="aero-radio__dot"></span>Auto GPU</label><label class="aero-radio"><input type="radio" name="g"><span class="aero-radio__dot"></span>Software GPU</label></div>
+        <div class="jpg-range"><label for="d4">Brightness</label><input class="jpg-slider" type="range" id="d4" min="50" max="150" value="100"><output for="d4" id="d4o">100%</output></div>
+        <div class="ds-row"><span class="aero-label">Your rating</span><span class="jpg-stars jpg-stars--input" id="ds-rate"><button aria-label="1 star"></button><button aria-label="2 stars"></button><button aria-label="3 stars"></button><button aria-label="4 stars"></button><button aria-label="5 stars"></button></span></div>
+      </div>
+    </section>
+
+    <section id="portal" class="aero-content">
+      <h2 class="aero-h2">Portal parts</h2>
+      <h3 class="aero-h3">Format &amp; status pills</h3>
+      <div class="ds-row"><span class="jpg-pill jpg-pill--new">NEW!</span><span class="jpg-pill jpg-pill--flash">FLASH</span><span class="jpg-pill jpg-pill--html5">HTML5</span><span class="jpg-pill jpg-pill--rom">RETRO</span><span class="jpg-pill jpg-pill--web">WEB</span><span class="jpg-pill jpg-pill--dos">DOS</span><span class="jpg-pill jpg-pill--scratch">SCRATCH</span><span class="jpg-pill jpg-pill--engine">UNITY</span>
+        <span class="aero-badge">Player</span><span class="aero-badge aero-badge--red">Admin</span><span class="aero-badge aero-badge--green">Free</span><span class="aero-badge aero-badge--amber">files missing</span></div>
+      <h3 class="aero-h3">Glossy star ratings</h3>
+      <div class="ds-row" id="ds-stars"></div>
+      <h3 class="aero-h3">Game tiles (glossy 3D frames)</h3>
+      <div class="jpg-grid" id="ds-tiles" style="max-width:560px"></div>
+      <h3 class="aero-h3">Section head + live feed marker</h3>
+      <div class="jpg-section__head"><span class="aero-icon aero-icon--refresh"></span><h2>Recently Added</h2><span class="jpg-live">LIVE FEED</span><a href="#">View all »</a></div>
+      <h3 class="aero-h3">Desktop status bar</h3>
+      <div class="aero-statusbar"><div class="aero-statusbar__cell"><span class="jpg-dot"></span> Live Indexer: Active • 42 Games Indexed</div><div class="aero-statusbar__cell">42 online / 45 total games</div><div class="aero-statusbar__cell aero-statusbar__cell--grow">Ready</div><div class="aero-statusbar__cell"><span class="jpg-dot jpg-dot--busy"></span> reconnecting</div><div class="aero-statusbar__cell"><span class="jpg-dot jpg-dot--off"></span> offline</div></div>
+    </section>
+
+    <section id="player" class="aero-content">
+      <h2 class="aero-h2">Game player window</h2>
+      <p>Titlebar text gets the white halo; ruby close; beveled minimize/maximize. Toolbar uses glossy icon buttons; the settings drawer is layered glass over the chrome.</p>
+      <div class="aero-glass aero-window jpg-player" style="margin:0">
+        <div class="aero-window__titlebar"><span class="aero-window__icon aero-icon aero-icon--globe"></span><span class="aero-window__title">Glass Breakout — JustPlayGames Player</span>
+          <div class="aero-window__controls"><button class="aero-wc aero-wc--min" aria-label="Minimize" id="ds-min"></button><button class="aero-wc aero-wc--max" aria-label="Maximize"></button><button class="aero-wc aero-wc--close" aria-label="Close"></button></div></div>
+        <div class="aero-window__body"><div class="jpg-player__toolbar"><span class="jpg-pill jpg-pill--html5">HTML5</span><span class="jpg-player__meta">by <a href="#">admin</a> · 128 plays</span><span class="jpg-spacer"></span><span id="ds-ptools" class="ds-row" style="margin:0;gap:2px"></span></div>
+          <div class="jpg-player__stage" style="height:180px"><div class="jpg-player__splash" style="background-image:url(img/logo-orb.svg)"><button class="jpg-play-orb" aria-label="Play"></button><div class="jpg-splash-title">Glass Breakout</div></div></div>
+          <div class="jpg-player__status"><span>Browser iframe</span><span>FPS: 60 / cap 60</span><span>GPU: auto</span></div></div>
+      </div>
+    </section>
+
+    <section id="feedback" class="aero-content">
+      <h2 class="aero-h2">Feedback</h2>
+      <div class="aero-progress-label"><span>Uploading game…</span><span id="ds-pct">62%</span></div>
+      <div class="aero-progress"><div class="aero-progress__bar" id="ds-bar" style="--value:62%"></div></div>
+      <div class="ds-row" style="margin-top:6px"><input class="jpg-slider" type="range" id="ds-prog" min="0" max="100" value="62" aria-label="Progress value" style="width:200px"><div class="aero-progress aero-progress--paused" style="width:120px"><div class="aero-progress__bar" style="--value:45%"></div></div><div class="aero-progress aero-progress--error" style="width:120px"><div class="aero-progress__bar" style="--value:80%"></div></div><div class="aero-progress aero-progress--indeterminate" style="width:120px"><div class="aero-progress__bar"></div></div></div>
+      <div class="aero-stack" style="margin-top:10px">
+        <div class="aero-callout aero-callout--info"><span class="aero-orb aero-orb--info aero-orb--sm" role="img" aria-label="Information"><span>i</span></span><div><p class="aero-callout__title">Information</p><p class="aero-callout__text">Drop a folder into storage/games/ and it is indexed live.</p></div></div>
+        <div class="aero-callout aero-callout--ok"><span class="aero-orb aero-orb--ok aero-orb--sm" role="img" aria-label="Success"><span>✓</span></span><div><p class="aero-callout__title">Password changed</p><p class="aero-callout__text">Other sessions were signed out.</p></div></div>
+        <div class="aero-callout aero-callout--warn"><span class="aero-orb aero-orb--warn aero-orb--sm" role="img" aria-label="Warning"><span>!</span></span><div><p class="aero-callout__title">Hardware acceleration looks turned off</p><p class="aero-callout__text">Turn on "Use graphics acceleration when available".</p></div></div>
+        <div class="aero-callout aero-callout--error"><span class="aero-orb aero-orb--error aero-orb--sm" role="img" aria-label="Error"><span>×</span></span><div><p class="aero-callout__title">Blocked</p><p class="aero-callout__text">127.0.0.1 is a private or reserved address.</p></div></div>
+      </div>
+      <div class="ds-row" style="margin-top:10px"><button class="aero-btn aero-btn--primary" id="ds-toast">Show Tray Toast</button><button class="aero-btn" id="ds-modal">Open Modal Window…</button>
+        <span class="aero-tip"><button class="aero-btn" aria-describedby="tt">Hover for Tooltip</button><span class="aero-tooltip" role="tooltip" id="tt">Classic 2007 tooltip with drop shadow</span></span></div>
+    </section>
+
+    <section id="rules" class="aero-content aero-prose">
+      <h2 class="aero-h2">Rules (zero tolerance)</h2>
+      <ul>
+        <li>No flat / Material / shadcn surfaces; no Inter, Roboto, Geist or Google Sans; no headings above 22px; no empty hero sections; no purple "AI" gradients.</li>
+        <li>Every gloss splits hard at 50%. Every glass surface keeps both edges (dark outer, bright inner).</li>
+        <li>Icons are glossy, gradient filled, outlined, with a white highlight — never 1px line icons.</li>
+        <li>Spacing steps 2, 4, 6, 8, 12, 16, 24px only; radii 3–4px controls, 6px modules, 8px windows.</li>
+        <li>Status always pairs colour with a word or glyph. Animations stop under <code>prefers-reduced-motion</code>.</li>
+      </ul>
+    </section>
+    </main>
+  </div>
+  <div class="aero-statusbar"><div class="aero-statusbar__cell"><span class="jpg-dot"></span> Styleguide</div><div class="aero-statusbar__cell aero-statusbar__cell--grow" id="sb-msg">Ready</div></div>
+</div><footer class="aero-footer">JustPlayGames Aero Design System · <a href="./">Back to the portal</a></footer></div>
+</div>
+<div class="jpg-tray" id="tray"></div>
+<dialog class="jpg-dialog" id="dialog"></dialog>
+<script type="module" src="js/design-system.js"></script>
+</body></html>

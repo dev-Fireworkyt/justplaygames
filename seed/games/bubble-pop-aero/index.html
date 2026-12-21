@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bubble Pop Aero</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1e5799;font:bold 14px 'Segoe UI',Tahoma,Verdana,sans-serif;user-select:none}
+canvas{display:block;width:100%;height:100%;cursor:crosshair}
+#hud{position:fixed;right:8px;top:8px;padding:4px 10px;color:#0b2e04;border:1px solid #2e8b17;border-radius:4px;
+ background:linear-gradient(#c8f7a8 0%,#7ad84a 49%,#46b02a 50%,#6ccf44 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6),0 2px 6px rgba(0,0,0,.4)}
+#over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;text-shadow:0 2px 6px #000;font-size:22px}
+#over button{margin-top:10px;font:bold 13px 'Segoe UI',Tahoma,sans-serif;padding:5px 18px;border:1px solid #1b4a8c;border-radius:3px;color:#fff;cursor:pointer;
+ background:linear-gradient(#62b0ea 0%,#2873bf 49%,#1b4f94 50%,#2b76c2 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+</style></head><body>
+<canvas id="c"></canvas><div id="hud">Score 0 · Time 45</div>
+<div id="over"><div id="final"></div><button id="again">Play Again</button></div>
+<script>
+(function(){
+var c=document.getElementById('c'),x=c.getContext('2d'),hud=document.getElementById('hud'),over=document.getElementById('over');
+var W,H,dpr,bubbles=[],pops=[],score=0,time=45,last=0,running=true,spawn=0,actx=null;
+function size(){dpr=window.devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);}
+addEventListener('resize',size);size();
+function beep(f){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();var o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;g.gain.value=.15;g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.18);o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.2);}catch(e){}}
+var hues=[200,140,90,45,330,180];
+function add(){var r=14+Math.random()*30;bubbles.push({x:r+Math.random()*(W-2*r),y:H+r,r:r,v:30+Math.random()*60+score*.6,h:hues[Math.random()*hues.length|0],w:Math.random()*6.28});}
+function drawBubble(b){var g=x.createRadialGradient(b.x-b.r*.35,b.y-b.r*.4,b.r*.1,b.x,b.y,b.r);
+g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.35,'hsla('+b.h+',85%,70%,.55)');g.addColorStop(1,'hsla('+b.h+',80%,40%,.85)');
+x.fillStyle=g;x.beginPath();x.arc(b.x,b.y,b.r,0,7);x.fill();x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=1.2;x.stroke();
+x.fillStyle='rgba(255,255,255,.6)';x.beginPath();x.ellipse(b.x-b.r*.25,b.y-b.r*.5,b.r*.45,b.r*.2,-.4,0,7);x.fill();}
+function bg(){var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1e5799');g.addColorStop(.45,'#3c99dc');g.addColorStop(.8,'#b9d1ea');g.addColorStop(1,'#ebf4fc');x.fillStyle=g;x.fillRect(0,0,W,H);
+x.fillStyle='rgba(104,201,56,.25)';x.beginPath();x.moveTo(0,H*.75);x.bezierCurveTo(W*.3,H*.62,W*.6,H*.9,W,H*.7);x.lineTo(W,H);x.lineTo(0,H);x.fill();}
+function frame(t){var dt=Math.min(.05,(t-(last||t))/1000);last=t;
+if(running){time-=dt;spawn-=dt;if(spawn<=0){add();spawn=Math.max(.18,.7-score*.01);}if(time<=0){running=false;time=0;document.getElementById('final').textContent='Time up! You popped '+score+' bubbles';over.style.display='flex';}}
+bg();for(var i=bubbles.length-1;i>=0;i--){var b=bubbles[i];b.y-=b.v*dt;b.w+=dt*2;b.x+=Math.sin(b.w)*.4;if(b.y<-b.r)bubbles.splice(i,1);else drawBubble(b);}
+for(i=pops.length-1;i>=0;i--){var p=pops[i];p.t+=dt;if(p.t>.35){pops.splice(i,1);continue;}x.strokeStyle='rgba(255,255,255,'+(1-p.t/.35)+')';x.lineWidth=2;x.beginPath();x.arc(p.x,p.y,p.r*(1+p.t*3),0,7);x.stroke();}
+hud.textContent='Score '+score+' · Time '+Math.ceil(time);requestAnimationFrame(frame);}
+c.addEventListener('pointerdown',function(e){if(!running)return;var r=c.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+for(var i=bubbles.length-1;i>=0;i--){var b=bubbles[i];if(Math.hypot(px-b.x,py-b.y)<b.r){bubbles.splice(i,1);score+=b.r<22?3:1;pops.push({x:b.x,y:b.y,r:b.r,t:0});beep(300+(40-b.r)*20);return;}}});
+document.getElementById('again').onclick=function(){bubbles=[];score=0;time=45;running=true;over.style.display='none';};
+requestAnimationFrame(frame);
+})();
+</script></body></html>
