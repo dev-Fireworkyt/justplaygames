@@ -80,11 +80,6 @@ export function mountPlayer(container, game, cfg, opts = {}) {
   <div class="aero-window__titlebar">
     <span class="aero-window__icon">${icon('controller')}</span>
     <span class="aero-window__title">${esc(game.title)} — JustPlayGames Player</span>
-    <div class="aero-window__controls">
-      <button class="aero-wc aero-wc--min" aria-label="Minimize player" data-act="min"></button>
-      <button class="aero-wc aero-wc--max" aria-label="Theater mode" data-act="theater"></button>
-      <button class="aero-wc aero-wc--close" aria-label="Close player" data-act="close"></button>
-    </div>
   </div>
   <div class="aero-window__body">
     <div class="jpg-player__toolbar">
@@ -99,7 +94,6 @@ export function mountPlayer(container, game, cfg, opts = {}) {
       <button class="aero-btn aero-btn--toolbar" data-act="reload" title="Reload game">${icon('reload')}</button>
       <button class="aero-btn aero-btn--toolbar ${s.muted ? 'is-on' : ''}" data-act="mute" title="Mute" aria-pressed="${s.muted}">${icon(s.muted ? 'mute' : 'sound')}</button>
       <span class="jpg-sep"></span>
-      <button class="aero-btn aero-btn--toolbar" data-act="theater" title="Theater Mode">${icon('theater')}</button>
       <button class="aero-btn aero-btn--toolbar" data-act="fullscreen" title="Fullscreen">${icon('fullscreen')}</button>
       <button class="aero-btn aero-btn--toolbar" data-act="drawer" title="Player settings" aria-expanded="false" aria-controls="jpg-drawer">${icon('menu')}</button>
     </div>
@@ -118,8 +112,7 @@ export function mountPlayer(container, game, cfg, opts = {}) {
       <span id="ps-state" class="jpg-spacer" style="text-align:right">Ready</span>
     </div>
     <aside class="aero-glass jpg-drawer" id="jpg-drawer" aria-label="Player settings" aria-hidden="true">
-      <div class="aero-window__titlebar"><span class="aero-window__icon">${icon('gear')}</span><span class="aero-window__title">Player Settings</span>
-        <div class="aero-window__controls"><button class="aero-wc aero-wc--close" aria-label="Close settings" data-act="drawer"></button></div></div>
+      <div class="aero-window__titlebar"><span class="aero-window__icon">${icon('gear')}</span><span class="aero-window__title">Player Settings</span></div>
       <div class="jpg-drawer__scroll">${drawerHtml(game, cfg, s)}</div>
     </aside>
   </div>`;
@@ -169,14 +162,12 @@ export function mountPlayer(container, game, cfg, opts = {}) {
   }
   function reload() { if (!play) return start(); load(); }
 
-  function toggleTheater(force) {
-    const on = force ?? !el.classList.contains('is-theater');
-    el.classList.toggle('is-theater', on);
-    document.querySelector('.jpg-theater-backdrop')?.remove();
-    if (on) { const b = document.createElement('div'); b.className = 'jpg-theater-backdrop'; b.onclick = () => toggleTheater(false); document.body.appendChild(b); }
+  // Fullscreen targets only the game stage (iframe), never the window chrome.
+  function toggleFullscreen() {
+    if (document.fullscreenElement === stage) { document.exitFullscreen?.(); return; }
+    const req = stage.requestFullscreen ? stage.requestFullscreen() : stage.webkitRequestFullscreen?.();
+    Promise.resolve(req).catch(() => toast({ kind: 'warn', text: 'Fullscreen was blocked by the browser.' }));
   }
-  const onKey = e => { if (e.key === 'Escape' && el.classList.contains('is-theater')) toggleTheater(false); };
-  document.addEventListener('keydown', onKey);
 
   function setDrawer(open) {
     drawer.classList.toggle('is-open', open);
@@ -205,14 +196,11 @@ export function mountPlayer(container, game, cfg, opts = {}) {
     const act = b.dataset.act;
     if (act === 'start') start();
     else if (act === 'reload') reload();
-    else if (act === 'theater') toggleTheater();
-    else if (act === 'fullscreen') { (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.() || el.webkitRequestFullscreen?.())?.catch?.(() => toast({ kind: 'warn', text: 'Fullscreen was blocked by the browser.' })); }
+    else if (act === 'fullscreen') toggleFullscreen();
     else if (act === 'drawer') setDrawer(!drawer.classList.contains('is-open'));
     else if (act === 'newtab') openInNewTab();
     else if (act === 'fav') toggleFav(b);
     else if (act === 'mute') { s.muted = !s.muted; persist(); postSettings(); b.classList.toggle('is-on', s.muted); b.setAttribute('aria-pressed', s.muted); b.innerHTML = icon(s.muted ? 'mute' : 'sound'); syncDrawer(); }
-    else if (act === 'min') el.classList.toggle('is-minimized');
-    else if (act === 'close') { toggleTheater(false); opts.onClose ? opts.onClose() : history.back(); }
     else if (act === 'apply') { persist(); reload(); setDrawer(false); }
     else if (act === 'reset') { Object.assign(s, DEFAULTS, { localProxy: s.localProxy }); persist(); syncDrawer(); applyLive(); }
     else if (act === 'proxycheck') checkProxy();
